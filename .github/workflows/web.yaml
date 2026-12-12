@@ -24,7 +24,7 @@ jobs:
     name: Set outputs
     uses: ./.github/workflows/web.set-outputs.yaml
     with:
-      run-type: ${{ inputs.run-type }}
+      run-type: 'pull_request'
 
   build:
     name: Build web

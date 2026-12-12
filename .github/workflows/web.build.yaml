@@ -14,6 +14,9 @@ on:
       SENTRY_AUTH_TOKEN:
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build web
@@ -22,12 +25,17 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Download assets and content
+        env:
+          APP_ASSETS_URL: ${{ secrets.APP_ASSETS_URL }}
+          APP_CONTENT_URL: ${{ secrets.APP_CONTENT_URL }}
         run: |
-          curl -sSL --fail ${{ secrets.APP_ASSETS_URL }} -o apps/web/src/config/assets.json
-          curl -sSL --fail ${{ secrets.APP_CONTENT_URL }} -o apps/web/src/config/content.json
+          curl --proto "=https" --proto-redir "=https" -fsSL "$APP_ASSETS_URL" -o apps/web/src/config/assets.json
+          curl --proto "=https" --proto-redir "=https" -fsSL "$APP_CONTENT_URL" -o apps/web/src/config/content.json
 
       - name: Get web app version
         id: get-version
@@ -36,13 +44,13 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
 
       - name: Build Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
           platforms: linux/amd64
@@ -54,10 +62,11 @@ jobs:
           build-args: |
             SENTRY_ORG=${{ secrets.SENTRY_ORG || '' }}
             SENTRY_PROJECT_WEB=${{ secrets.SENTRY_PROJECT_WEB || '' }}
-            SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN || '' }}
+          secrets: |
+            "sentry_token=${{ secrets.SENTRY_AUTH_TOKEN || '' }}"
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: docker_image_web
           path: /tmp/docker_image_web.tar

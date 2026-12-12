@@ -28,12 +28,10 @@ ENV VITE_FAQ=REPLACE_VITE_FAQ
 
 ARG SENTRY_ORG
 ARG SENTRY_PROJECT_WEB
-ARG SENTRY_AUTH_TOKEN
 ENV SENTRY_ORG=${SENTRY_ORG}
 ENV SENTRY_PROJECT_WEB=${SENTRY_PROJECT_WEB}
-ENV SENTRY_AUTH_TOKEN=${SENTRY_AUTH_TOKEN}
 
-RUN make build APP=web
+RUN --mount=type=secret,id=sentry_token SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_token 2>/dev/null || true)" make build APP=web
 
 FROM alpine:3.20.3 AS remote
 WORKDIR /app
