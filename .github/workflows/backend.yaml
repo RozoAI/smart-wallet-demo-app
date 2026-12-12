@@ -23,7 +23,7 @@ jobs:
     name: Set outputs
     uses: ./.github/workflows/backend.set-outputs.yaml
     with:
-      run-type: ${{ inputs.run-type }}
+      run-type: 'pull_request'
 
   build:
     name: Build backend

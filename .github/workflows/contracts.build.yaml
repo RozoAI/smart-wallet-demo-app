@@ -26,8 +26,6 @@ jobs:
           rustup update
           rustup target add wasm32v1-none
 
-      - name: Cache Rust dependencies
-        uses: stellar/actions/rust-cache@05de6d622453494abd49e5d5b43d9ae6ce9ac714
 
       - name: Setup Stellar CLI
         uses: stellar/stellar-cli@949f1620c46296c84c2f4de6e5aa70e9dc59590f
