@@ -13,6 +13,9 @@ on:
           - Deploy-to-Staging-Testnet
           - Deploy-to-Prod-Mainnet
 
+permissions:
+  contents: read
+
 jobs:
   set-outputs:
     name: Set outputs

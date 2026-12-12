@@ -18,6 +18,9 @@ on:
       - 'contracts/Cargo.lock'
       - '.github/workflows/contracts*.yaml'
 
+permissions:
+  contents: read
+
 jobs:
   code-quality:
     name: Code quality

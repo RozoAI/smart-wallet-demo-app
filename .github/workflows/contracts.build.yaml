@@ -3,6 +3,9 @@ name: Contracts Build
 on:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Contracts
@@ -14,7 +17,9 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Setup Rust
         run: |
@@ -22,10 +27,10 @@ jobs:
           rustup target add wasm32v1-none
 
       - name: Cache Rust dependencies
-        uses: stellar/actions/rust-cache@main
+        uses: stellar/actions/rust-cache@05de6d622453494abd49e5d5b43d9ae6ce9ac714
 
       - name: Setup Stellar CLI
-        uses: stellar/stellar-cli@v22.8.1
+        uses: stellar/stellar-cli@949f1620c46296c84c2f4de6e5aa70e9dc59590f
 
       - name: Build contracts
         run: |
@@ -49,7 +54,7 @@ jobs:
           find target/wasm32v1-none/release -name "*.wasm" -type f -exec ls -lh {} \;
 
       - name: Upload WASM artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: contract-wasm-${{ github.sha }}
           path: |

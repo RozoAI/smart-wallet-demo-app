@@ -15,6 +15,9 @@ on:
       HEROKU_API_KEY:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy to Heroku
@@ -25,48 +28,39 @@ jobs:
       contents: "read"
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Log in to Heroku Container Registry
-        env:
-          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
-        run: echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
-
       - name: Download built image
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: docker_image_backend
           path: /tmp
 
-      - name: Load, tag and push Docker image
+      - name: Load and validate the image before login
         env:
-          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
+          VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]
           docker load --input /tmp/docker_image_backend.tar
-          docker tag build-backend:${{ inputs.version }} registry.heroku.com/$HEROKU_APP_NAME/web
-          docker image ls -a
-          docker push registry.heroku.com/$HEROKU_APP_NAME/web
-
-      - name: Create .netrc for Heroku API authentication
+          docker image inspect "build-backend:$VERSION" >/dev/null
+      - name: Push and release the web process
         env:
+          VERSION: ${{ inputs.version }}
+          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
-          echo "machine api.heroku.com
-            login _
-            password $HEROKU_API_KEY
-          machine git.heroku.com
-            login _
-            password $HEROKU_API_KEY" > ~/.netrc
-          chmod 600 ~/.netrc
-
-      - name: Install Heroku CLI
-        run: curl https://cli-assets.heroku.com/install.sh | sh
-
-      - name: Release Heroku App via CLI
-        env:
-          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
-        run: heroku container:release web --app $HEROKU_APP_NAME
-
-      - name: Cleanup .netrc
-        run: rm -f ~/.netrc
+          set -euo pipefail
+          [[ "$HEROKU_APP_NAME" =~ ^[a-z0-9-]+$ ]]
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          image="registry.heroku.com/$HEROKU_APP_NAME/web"
+          docker tag "build-backend:$VERSION" "$image"
+          id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s' "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
+          docker push "$image"
+          jq -n --arg id "$id" '{updates:[{type:"web",docker_image:$id}]}' |
+            curl -fsS -X PATCH "https://api.heroku.com/apps/$HEROKU_APP_NAME/formation" \
+              -H "Authorization: Bearer $HEROKU_API_KEY" \
+              -H 'Accept: application/vnd.heroku+json; version=3.docker-releases' \
+              -H 'Content-Type: application/json' --data-binary @- -o /dev/null
